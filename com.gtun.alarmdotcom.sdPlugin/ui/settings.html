@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Alarm.com Settings</title>
+		<style>
+			:root {
+				--bg: #2d2d2d;
+				--field: #3d3d3d;
+				--text: #d8d8d8;
+				--muted: #9a9a9a;
+				--accent: #0078ff;
+				--ok: #2e9e4f;
+				--warn: #d9a400;
+				--err: #d93636;
+			}
+			* { box-sizing: border-box; }
+			body {
+				margin: 0;
+				padding: 8px 12px 16px 12px;
+				background: var(--bg);
+				color: var(--text);
+				font: 9pt "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;
+				-webkit-user-select: none;
+			}
+			h2 {
+				font-size: 9pt;
+				font-weight: 600;
+				text-transform: uppercase;
+				letter-spacing: 0.04em;
+				color: var(--muted);
+				margin: 12px 0 6px 0;
+			}
+			.row { display: flex; align-items: center; margin: 6px 0; gap: 8px; }
+			.row > label:first-child { width: 92px; flex: none; color: var(--muted); }
+			.row > .grow { flex: 1; min-width: 0; }
+			input[type="text"], input[type="password"], select {
+				width: 100%;
+				height: 26px;
+				padding: 0 8px;
+				background: var(--field);
+				color: var(--text);
+				border: 1px solid transparent;
+				border-radius: 3px;
+				font: inherit;
+				-webkit-user-select: text;
+			}
+			input:focus, select:focus { outline: none; border-color: var(--accent); }
+			button {
+				height: 26px;
+				padding: 0 12px;
+				background: var(--field);
+				color: var(--text);
+				border: 1px solid #555;
+				border-radius: 3px;
+				font: inherit;
+				cursor: pointer;
+			}
+			button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+			button:disabled { opacity: 0.5; cursor: default; }
+			.buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+			.status { display: flex; align-items: center; gap: 8px; padding: 8px; background: #252525; border-radius: 4px; }
+			.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+			.dot.ok { background: var(--ok); }
+			.dot.warn { background: var(--warn); }
+			.dot.err { background: var(--err); }
+			.msg { margin: 8px 0 0 0; color: var(--muted); line-height: 1.4; }
+			.msg.err { color: #ff8a8a; }
+			.hint { color: var(--muted); line-height: 1.4; margin: 6px 0; }
+			.check { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; line-height: 1.4; }
+			.check input { margin: 2px 0 0 0; }
+			[hidden] { display: none !important; }
+		</style>
+	</head>
+	<body>
+		<h2>Alarm.com account</h2>
+		<div class="status"><span id="dot" class="dot"></span><span id="statusText">Connecting to plugin…</span></div>
+		<p id="message" class="msg" hidden></p>
+
+		<!-- Logged out / error: credentials -->
+		<form id="loginForm" hidden autocomplete="off">
+			<div class="row">
+				<label for="username">Username</label>
+				<input class="grow" id="username" type="text" spellcheck="false" />
+			</div>
+			<div class="row">
+				<label for="password">Password</label>
+				<input class="grow" id="password" type="password" />
+			</div>
+			<div class="buttons"><button class="primary" id="loginBtn" type="submit">Log in</button></div>
+			<p class="hint">
+				Your password is saved in Stream Deck's plugin settings on this computer so the plugin can log in again when
+				Alarm.com ends the session. It is only sent to alarm.com.
+			</p>
+		</form>
+
+		<!-- Two-factor -->
+		<form id="mfaForm" hidden autocomplete="off">
+			<div class="row">
+				<label for="method">Send code via</label>
+				<select class="grow" id="method"></select>
+				<button id="sendBtn" type="button">Send</button>
+			</div>
+			<div class="row">
+				<label for="code">Code</label>
+				<input class="grow" id="code" type="text" inputmode="numeric" spellcheck="false" />
+			</div>
+			<div class="buttons">
+				<button id="mfaCancel" type="button">Cancel</button>
+				<button class="primary" id="verifyBtn" type="submit">Verify</button>
+			</div>
+			<p class="hint">This computer will be registered as a trusted device on your Alarm.com account, so you only need to do this once.</p>
+		</form>
+
+		<!-- Ready -->
+		<div id="readyPane" hidden>
+			<div class="row" id="partitionRow">
+				<label for="partition">Partition</label>
+				<select class="grow" id="partition"></select>
+			</div>
+			<div class="buttons">
+				<button id="refreshBtn" type="button">Refresh</button>
+				<button id="logoutBtn" type="button">Log out</button>
+			</div>
+		</div>
+
+		<h2>This button</h2>
+		<label class="check" id="bypassRow" hidden>
+			<input type="checkbox" id="forceBypass" />
+			<span>Bypass open sensors when arming<br /><span class="hint">Arms even if a door or window is open; that sensor is ignored until you disarm.</span></span>
+		</label>
+		<p class="hint" id="buttonHint"></p>
+
+		<script>
+			const $ = (id) => document.getElementById(id);
+			const OTP = { 1: "Authenticator app", 2: "Text message", 4: "Email" };
+			let ws, uuid, actionUUID, settings = {}, status;
+
+			// Entry point called by Stream Deck.
+			window.connectElgatoStreamDeckSocket = (port, piUUID, registerEvent, info, actionInfo) => {
+				uuid = piUUID;
+				const ai = JSON.parse(actionInfo);
+				actionUUID = ai.action;
+				settings = ai.payload?.settings ?? {};
+				setupButtonSection();
+
+				ws = new WebSocket(`ws://127.0.0.1:${port}`);
+				ws.onopen = () => {
+					ws.send(JSON.stringify({ event: registerEvent, uuid }));
+					send({ cmd: "getStatus" });
+				};
+				ws.onmessage = (e) => {
+					const msg = JSON.parse(e.data);
+					if (msg.event === "sendToPropertyInspector" && msg.payload?.type === "status") render(msg.payload.status);
+					if (msg.event === "didReceiveSettings") {
+						settings = msg.payload?.settings ?? {};
+						setupButtonSection();
+					}
+				};
+			};
+
+			function send(payload) {
+				ws?.readyState === 1 && ws.send(JSON.stringify({ event: "sendToPlugin", action: actionUUID, context: uuid, payload }));
+			}
+
+			function saveSettings() {
+				ws?.readyState === 1 && ws.send(JSON.stringify({ event: "setSettings", context: uuid, payload: settings }));
+			}
+
+			function setupButtonSection() {
+				const kind = actionUUID?.split(".").pop();
+				$("bypassRow").hidden = kind === "disarm" || kind === "sensors";
+				$("forceBypass").checked = !!settings.forceBypass;
+				$("buttonHint").textContent =
+					kind === "toggle"
+						? "Shows the live alarm state. Tap twice within 3 seconds: Disarmed → Arm Stay, armed (any mode) → Disarm."
+						: kind === "sensors"
+							? "Shows how many doors and windows are open. Press to show the full list in the top-right corner of your screen; it closes after 10 seconds, on Esc, on click, or on another press."
+							: "Tap twice within 3 seconds to confirm.";
+			}
+
+			const STATE = { 0: "Unknown", 1: "Disarmed", 2: "Armed Stay", 3: "Armed Away", 4: "Armed Night", 5: "Armed" };
+
+			function render(s) {
+				status = s;
+				const phase = s.phase;
+				const setStatus = (cls, text) => {
+					$("dot").className = `dot ${cls}`;
+					$("statusText").textContent = text;
+				};
+				if (phase === "ready") {
+					const pending = s.desiredState && s.desiredState !== s.state ? ` → ${STATE[s.desiredState]}` : "";
+					setStatus("ok", `${s.username} · ${STATE[s.state] ?? "Unknown"}${pending}`);
+				} else if (phase === "connecting") setStatus("warn", "Logging in…");
+				else if (phase === "twoFactor") setStatus("warn", "Verification code needed");
+				else if (phase === "error") setStatus("err", s.partitionId ? "Connection problem" : "Not logged in");
+				else setStatus("", "Not logged in");
+
+				const msg = $("message");
+				msg.hidden = !s.message || phase === "connecting";
+				msg.textContent = s.message ?? "";
+				msg.className = `msg ${phase === "error" ? "err" : ""}`;
+
+				const showLogin = phase === "loggedOut" || (phase === "error" && !s.partitionId);
+				$("loginForm").hidden = !showLogin;
+				if (showLogin && !$("username").value && s.username) $("username").value = s.username;
+				$("loginBtn").disabled = false;
+
+				$("mfaForm").hidden = phase !== "twoFactor";
+				if (phase === "twoFactor") {
+					const sel = $("method");
+					const methods = s.twoFactor?.methods ?? [];
+					const key = methods.join(",");
+					if (sel.dataset.key !== key) {
+						sel.dataset.key = key;
+						sel.innerHTML = "";
+						for (const m of methods) {
+							const detail = m === 2 ? s.twoFactor?.sms : m === 4 ? s.twoFactor?.email : "";
+							sel.add(new Option(detail ? `${OTP[m]} (${detail})` : OTP[m], m));
+						}
+						updateSendBtn();
+					}
+					$("verifyBtn").disabled = false;
+				}
+
+				$("readyPane").hidden = !(phase === "ready" || (phase === "error" && s.partitionId));
+				const psel = $("partition");
+				psel.innerHTML = "";
+				for (const p of s.partitions ?? []) psel.add(new Option(p.name, p.id, false, p.id === s.partitionId));
+				$("partitionRow").hidden = (s.partitions ?? []).length < 2;
+			}
+
+			function updateSendBtn() {
+				const isApp = Number($("method").value) === 1;
+				$("sendBtn").hidden = isApp;
+				$("code").placeholder = isApp ? "Code from your authenticator app" : "Click Send, then enter the code";
+			}
+
+			$("loginForm").addEventListener("submit", (e) => {
+				e.preventDefault();
+				$("loginBtn").disabled = true;
+				send({ cmd: "login", username: $("username").value, password: $("password").value });
+				$("password").value = "";
+			});
+			$("method").addEventListener("change", updateSendBtn);
+			$("sendBtn").addEventListener("click", () => send({ cmd: "sendCode", method: Number($("method").value) }));
+			$("mfaForm").addEventListener("submit", (e) => {
+				e.preventDefault();
+				const code = $("code").value.trim();
+				if (!code) return;
+				$("verifyBtn").disabled = true;
+				send({ cmd: "verify", method: Number($("method").value), code });
+				$("code").value = "";
+			});
+			$("mfaCancel").addEventListener("click", () => send({ cmd: "logout" }));
+			$("partition").addEventListener("change", () => send({ cmd: "selectPartition", id: $("partition").value }));
+			$("refreshBtn").addEventListener("click", () => send({ cmd: "refresh" }));
+			$("logoutBtn").addEventListener("click", () => send({ cmd: "logout" }));
+			$("forceBypass").addEventListener("change", () => {
+				settings.forceBypass = $("forceBypass").checked;
+				saveSettings();
+			});
+		</script>
+	</body>
+</html>

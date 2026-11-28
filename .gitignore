@@ -1,0 +1,6 @@
+node_modules/
+dist/
+com.gtun.alarmdotcom.sdPlugin/bin/
+com.gtun.alarmdotcom.sdPlugin/logs/
+*.streamDeckPlugin
+.alarm-cli.json

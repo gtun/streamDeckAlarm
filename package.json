@@ -1,0 +1,34 @@
+{
+  "name": "streamdeck-alarmdotcom",
+  "version": "1.0.0",
+  "description": "Stream Deck plugin for Alarm.com: Disarm / Arm Stay / Arm Away / Toggle",
+  "scripts": {
+    "build": "rollup -c",
+    "typecheck": "tsc -p .",
+    "watch": "rollup -c -w",
+    "cli": "node dist/cli.mjs",
+    "validate": "streamdeck validate com.gtun.alarmdotcom.sdPlugin",
+    "pack": "npm run build && streamdeck pack com.gtun.alarmdotcom.sdPlugin --output dist --force",
+    "install-windows": "npm run build && node scripts/install-windows.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "test": "node test/client.test.mjs && node test/images.test.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@elgato/streamdeck": "^3.0.6"
+  },
+  "devDependencies": {
+    "@elgato/cli": "^1.10.5",
+    "@rollup/plugin-commonjs": "^29.0.3",
+    "@rollup/plugin-node-resolve": "^16.0.3",
+    "@rollup/plugin-terser": "^1.0.2",
+    "@rollup/plugin-typescript": "^12.3.1",
+    "@tsconfig/node20": "^20.1.11",
+    "@types/node": "^20.19.43",
+    "rollup": "^4.68.9",
+    "tslib": "^2.9.1",
+    "typescript": "^5.9.3"
+  },
+  "private": true,
+  "type": "module"
+}

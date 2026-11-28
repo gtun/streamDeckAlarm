@@ -1,0 +1,117 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+	"Name": "Alarm.com",
+	"Version": "1.1.0.0",
+	"Author": "gtun",
+	"Description": "Disarm, Arm Stay, Arm Away, a live-status Disarm/Stay toggle, and a door/window status panel for your Alarm.com system.",
+	"UUID": "com.gtun.alarmdotcom",
+	"Category": "Alarm.com",
+	"CategoryIcon": "imgs/plugin/category-icon",
+	"Icon": "imgs/plugin/marketplace",
+	"CodePath": "bin/plugin.js",
+	"SDKVersion": 3,
+	"Software": {
+		"MinimumVersion": "7.1"
+	},
+	"OS": [
+		{
+			"Platform": "windows",
+			"MinimumVersion": "10"
+		},
+		{
+			"Platform": "mac",
+			"MinimumVersion": "12"
+		}
+	],
+	"Nodejs": {
+		"Version": "24",
+		"Debug": "disabled"
+	},
+	"Actions": [
+		{
+			"Name": "Disarm",
+			"UUID": "com.gtun.alarmdotcom.disarm",
+			"Icon": "imgs/actions/disarm/icon",
+			"Tooltip": "Disarms the alarm. Tap twice to confirm.",
+			"PropertyInspectorPath": "ui/settings.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/actions/disarm/key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Arm Stay",
+			"UUID": "com.gtun.alarmdotcom.armstay",
+			"Icon": "imgs/actions/armstay/icon",
+			"Tooltip": "Arms the alarm in Stay mode. Tap twice to confirm.",
+			"PropertyInspectorPath": "ui/settings.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/actions/armstay/key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Arm Away",
+			"UUID": "com.gtun.alarmdotcom.armaway",
+			"Icon": "imgs/actions/armaway/icon",
+			"Tooltip": "Arms the alarm in Away mode. Tap twice to confirm.",
+			"PropertyInspectorPath": "ui/settings.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/actions/armaway/key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Toggle (Disarm / Stay)",
+			"UUID": "com.gtun.alarmdotcom.toggle",
+			"Icon": "imgs/actions/toggle/icon",
+			"Tooltip": "Shows the live alarm state. Tap twice to switch between Disarmed and Armed Stay (disarms if armed in any mode).",
+			"PropertyInspectorPath": "ui/settings.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/actions/toggle/key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Doors and windows",
+			"UUID": "com.gtun.alarmdotcom.sensors",
+			"Icon": "imgs/actions/sensors/icon",
+			"Tooltip": "Shows how many doors/windows are open. Press to show the full list on screen (Windows).",
+			"PropertyInspectorPath": "ui/settings.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/actions/sensors/key",
+					"ShowTitle": false
+				}
+			]
+		}
+	]
+}
