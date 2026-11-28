@@ -64,7 +64,8 @@ One login covers every key. **Log out** in any key's settings forgets the passwo
 
 ### Where your credentials go
 
-- The username, password and trusted-device token are saved in Stream Deck's **plugin global settings** on this computer. Stream Deck keeps that file locally, but it does not encrypt it. The plugin needs the password so it can log in again on its own after Alarm.com ends an idle session.
+- The username, password and trusted-device token are saved in Stream Deck's **plugin global settings** on this computer. The plugin needs the password so it can log in again on its own after Alarm.com ends an idle session.
+- On Windows, Stream Deck keeps those settings in the registry (`HKCU\Software\Elgato Systems GmbH\StreamDeck`) as an encrypted-looking binary value, and keeps a per-plugin key (`com.gtun.alarmdotcom/com.gtun.alarmdotcom`) in Windows Credential Manager. Elgato doesn't document this, but it means other Windows accounts, a removed drive or a registry export can't read the password. Software running as you on this PC still can, which is true of any app that logs in without asking you.
 - The password is never sent back to the settings panel or written to the plugin logs. Don't raise the log level to `trace` in `src/plugin.ts`, because trace logging records every message, including the login one.
 - The plugin only talks to `https://www.alarm.com`.
 - After a wrong password or a locked account, the plugin stops logging in automatically until you enter credentials again, so it can't trigger a lockout.
