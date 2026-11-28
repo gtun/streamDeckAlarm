@@ -22,7 +22,7 @@ Pressing the **Doors and windows** key fetches fresh sensor states and shows a s
 - **All open:** a single "Everything's open" message.
 - **Some open:** two columns, *Open* and *Closed*.
 
-The panel closes after 10 seconds, when you press Esc or click it, or when you press the key again. Sensors marked *bypassed* or *status unknown* (offline or in trouble) are labelled. If Alarm.com can't be reached, the panel shows the last known state with a "Couldn't refresh" warning.
+The panel closes after 3 seconds (change **Close after** in the key's settings, in milliseconds, from 500 to 600000), when you press Esc or click it, or when you press the key again. Sensors marked *bypassed* or *status unknown* (offline or in trouble) are labelled. If Alarm.com can't be reached, the panel shows the last known state with a "Couldn't refresh" warning.
 
 Limitations:
 

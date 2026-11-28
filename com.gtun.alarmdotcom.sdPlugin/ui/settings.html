@@ -34,7 +34,7 @@
 			.row { display: flex; align-items: center; margin: 6px 0; gap: 8px; }
 			.row > label:first-child { width: 92px; flex: none; color: var(--muted); }
 			.row > .grow { flex: 1; min-width: 0; }
-			input[type="text"], input[type="password"], select {
+			input[type="text"], input[type="password"], input[type="number"], select {
 				width: 100%;
 				height: 26px;
 				padding: 0 8px;
@@ -129,6 +129,11 @@
 			<input type="checkbox" id="forceBypass" />
 			<span>Bypass open sensors when arming<br /><span class="hint">Arms even if a door or window is open; that sensor is ignored until you disarm.</span></span>
 		</label>
+		<div class="row" id="timeoutRow" hidden>
+			<label for="popupTimeoutMs">Close after</label>
+			<input class="grow" type="number" id="popupTimeoutMs" min="500" max="600000" step="500" placeholder="3000" />
+			<span class="hint">ms</span>
+		</div>
 		<p class="hint" id="buttonHint"></p>
 
 		<script>
@@ -171,11 +176,13 @@
 				const kind = actionUUID?.split(".").pop();
 				$("bypassRow").hidden = kind === "disarm" || kind === "sensors";
 				$("forceBypass").checked = !!settings.forceBypass;
+				$("timeoutRow").hidden = kind !== "sensors";
+				$("popupTimeoutMs").value = settings.popupTimeoutMs ?? 3000;
 				$("buttonHint").textContent =
 					kind === "toggle"
 						? "Shows the live alarm state. Tap twice within 3 seconds: Disarmed → Arm Stay, armed (any mode) → Disarm."
 						: kind === "sensors"
-							? "Shows how many doors and windows are open. Press to show the full list in the top-right corner of your screen; it closes after 10 seconds, on Esc, on click, or on another press."
+							? "Shows how many doors and windows are open. Press to show the full list in the top-right corner of your screen; it closes after the time below (in milliseconds; 1000 ms = 1 second), on Esc, on click, or on another press."
 							: "Tap twice within 3 seconds to confirm.";
 			}
 
@@ -258,6 +265,13 @@
 			$("logoutBtn").addEventListener("click", () => send({ cmd: "logout" }));
 			$("forceBypass").addEventListener("change", () => {
 				settings.forceBypass = $("forceBypass").checked;
+				saveSettings();
+			});
+			$("popupTimeoutMs").addEventListener("change", () => {
+				const ms = Math.round(Number($("popupTimeoutMs").value));
+				const ok = Number.isFinite(ms) && ms > 0;
+				settings.popupTimeoutMs = ok ? Math.min(600000, Math.max(500, ms)) : 3000;
+				$("popupTimeoutMs").value = settings.popupTimeoutMs;
 				saveSettings();
 			});
 		</script>

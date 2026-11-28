@@ -15,6 +15,8 @@ import { alarm, errText, type Status } from "./service";
 /** Per-key settings, edited in the property inspector. */
 export type KeySettings = {
 	forceBypass?: boolean;
+	/** Doors and windows key: how long the panel stays up, in milliseconds. */
+	popupTimeoutMs?: number;
 };
 
 const CONFIRM_MS = 3000;
@@ -232,7 +234,11 @@ export class ToggleKey extends AlarmKey {
 
 // ---------------------------------------------------------------- door/window sensors
 
-const POPUP_MS = 10_000;
+const POPUP_MS = { default: 3000, min: 500, max: 600_000 };
+const popupTimeout = (s: KeySettings): number => {
+	const ms = Math.round(Number(s.popupTimeoutMs));
+	return Number.isFinite(ms) && ms > 0 ? Math.min(POPUP_MS.max, Math.max(POPUP_MS.min, ms)) : POPUP_MS.default;
+};
 const STALE_OK_MS = 2 * 60_000;
 
 /** Shows door/window status on the key; a press opens (or closes) the on-screen panel. */
@@ -283,7 +289,7 @@ export class SensorsKey extends SingletonAction<KeySettings> {
 				}
 				stale = true;
 			}
-			popup.show(sensorPanelXaml(sensors, new Date(stale ? status.sensorsUpdatedAt! : Date.now()), { stale }), POPUP_MS);
+			popup.show(sensorPanelXaml(sensors, new Date(stale ? status.sensorsUpdatedAt! : Date.now()), { stale }), popupTimeout(ev.payload.settings));
 		} finally {
 			this.busy = false;
 		}
