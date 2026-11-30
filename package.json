@@ -1,6 +1,6 @@
 {
   "name": "streamdeck-alarmdotcom",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Stream Deck plugin for Alarm.com: Disarm / Arm Stay / Arm Away / Toggle",
   "scripts": {
     "build": "rollup -c",

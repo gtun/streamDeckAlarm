@@ -1,7 +1,7 @@
 {
 	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
 	"Name": "Alarm.com",
-	"Version": "1.1.0.0",
+	"Version": "1.1.1.0",
 	"Author": "gtun",
 	"Description": "Disarm, Arm Stay, Arm Away, a live-status Disarm/Stay toggle, and a door/window status panel for your Alarm.com system.",
 	"UUID": "com.gtun.alarmdotcom",
@@ -24,8 +24,7 @@
 		}
 	],
 	"Nodejs": {
-		"Version": "24",
-		"Debug": "disabled"
+		"Version": "24"
 	},
 	"Actions": [
 		{
