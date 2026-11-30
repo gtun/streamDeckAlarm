@@ -46,9 +46,19 @@ The key's count refreshes every 30 seconds while it's on screen.
 
 ## Install
 
-Requires Stream Deck 7.1 or later on Windows 10+ or macOS 12+.
+Requires Stream Deck 7.1 or later on Windows 10+ or macOS 12+. The Doors and windows panel works on Windows only.
 
-**Option A: double-click the package**
+**Easiest: download the release**
+
+1. Download `com.gtun.alarmdotcom.streamDeckPlugin` from the [latest release](https://github.com/gtun/streamDeckAlarm/releases/latest).
+2. Double-click it. Stream Deck asks to install the plugin.
+3. Find the keys under the **Alarm.com** category and [log in](#log-in).
+
+No Node.js or build tools needed.
+
+To build it yourself instead:
+
+**Option A: build the package**
 
 ```bash
 npm install && npm run pack
