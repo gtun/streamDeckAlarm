@@ -2,6 +2,17 @@
 
 Stream Deck keys for your Alarm.com security system:
 
+> [!WARNING]
+> **Unofficial, and use at your own risk.** This plugin controls a real security system. Read this first:
+>
+> - **Not affiliated** with, endorsed by or supported by Alarm.com or Elgato. "Alarm.com" and "Stream Deck" are their owners' trademarks.
+> - **Unofficial API.** It uses Alarm.com's private web API, which can change or break without notice. Alarm.com's terms of service may not allow third-party clients, so check them yourself.
+> - **Written with AI.** This project was coded with [Claude Code](https://claude.com/claude-code), Anthropic's AI coding assistant. It was reviewed and tested on one home system, not audited.
+> - **Don't depend on it.** Always confirm your alarm's state in the official Alarm.com app or on your keypad. Don't rely on this plugin for your safety or anyone else's.
+> - **Your password is stored on your computer** so the plugin can log in again by itself. See [Where your credentials go](#where-your-credentials-go).
+>
+> It's provided as is, with no warranty. See [LICENSE](LICENSE).
+
 | Key | What it does |
 | --- | --- |
 | **Disarm** | Disarms the system. |
@@ -119,3 +130,8 @@ Because the API is private, Alarm.com can change it without notice. If keys star
 | `src/popup.ts` | Door/window panel layout (XAML) and the popup helper process |
 | `com.gtun.alarmdotcom.sdPlugin/popup/popup.ps1` | Windows popup helper (WPF) |
 | `com.gtun.alarmdotcom.sdPlugin/ui/settings.html` | Settings panel (login, 2FA, partition, bypass option) |
+
+
+## License
+
+[MIT](LICENSE). Provided as is, without warranty of any kind.
