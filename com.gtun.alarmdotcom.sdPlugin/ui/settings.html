@@ -134,7 +134,23 @@
 			<input class="grow" type="number" id="popupTimeoutMs" min="500" max="600000" step="500" placeholder="3000" />
 			<span class="hint">ms</span>
 		</div>
+		<label class="check" id="readAloudRow" hidden>
+			<input type="checkbox" id="readAloud" />
+			<span>Read open sensors aloud<br /><span class="hint">The alarm panel says which doors and windows are open. Needs the local panel connection below.</span></span>
+		</label>
 		<p class="hint" id="buttonHint"></p>
+
+		<h2>Local panel connection (optional)</h2>
+		<div class="status"><span id="localDot" class="dot"></span><span id="localText">Not set up</span></div>
+		<form id="localForm" autocomplete="off">
+			<div class="row">
+				<label for="localCode">Code</label>
+				<input class="grow" id="localCode" type="password" placeholder="Paste the connection code" />
+				<button type="submit">Connect</button>
+			</div>
+		</form>
+		<div class="buttons" id="localRemoveRow" hidden><button id="localRemove" type="button">Remove</button></div>
+		<p class="hint">For Qolsys panels. Keys use the panel directly and fall back to Alarm.com. See the project's README to set it up.</p>
 
 		<script>
 			const $ = (id) => document.getElementById(id);
@@ -178,6 +194,8 @@
 				$("forceBypass").checked = !!settings.forceBypass;
 				$("timeoutRow").hidden = kind !== "sensors";
 				$("popupTimeoutMs").value = settings.popupTimeoutMs ?? 3000;
+				$("readAloudRow").hidden = kind !== "sensors";
+				$("readAloud").checked = !!settings.readAloud;
 				$("buttonHint").textContent =
 					kind === "toggle"
 						? "Shows the live alarm state. Tap twice within 3 seconds: Disarmed → Arm Stay, armed (any mode) → Disarm."
@@ -202,6 +220,11 @@
 				else if (phase === "twoFactor") setStatus("warn", "Verification code needed");
 				else if (phase === "error") setStatus("err", s.partitionId ? "Connection problem" : "Not logged in");
 				else setStatus("", "Not logged in");
+
+				$("localDot").className = `dot ${!s.local ? "" : s.local.connected ? "ok" : "warn"}`;
+				$("localText").textContent = !s.local ? "Not set up" : s.local.connected ? "Connected to the panel" : (s.local.message ?? "Connecting…");
+				$("localForm").hidden = !!s.local?.connected;
+				$("localRemoveRow").hidden = !s.local;
 
 				const msg = $("message");
 				msg.hidden = !s.message || phase === "connecting";
@@ -267,6 +290,17 @@
 				settings.forceBypass = $("forceBypass").checked;
 				saveSettings();
 			});
+			$("readAloud").addEventListener("change", () => {
+				settings.readAloud = $("readAloud").checked;
+				saveSettings();
+			});
+			$("localForm").addEventListener("submit", (e) => {
+				e.preventDefault();
+				const code = $("localCode").value.trim();
+				if (code) send({ cmd: "setLocal", code });
+				$("localCode").value = "";
+			});
+			$("localRemove").addEventListener("click", () => send({ cmd: "clearLocal" }));
 			$("popupTimeoutMs").addEventListener("change", () => {
 				const ms = Math.round(Number($("popupTimeoutMs").value));
 				const ok = Number.isFinite(ms) && ms > 0;

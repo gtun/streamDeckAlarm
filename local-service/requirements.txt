@@ -1,0 +1,2 @@
+aiohttp>=3.11,<4
+qolsys-controller==1.13.3

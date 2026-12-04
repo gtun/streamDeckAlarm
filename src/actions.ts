@@ -10,13 +10,15 @@ import streamDeck, {
 import { ArmState, isArmed, type PartitionCommand, stateLabel } from "./alarmdotcom";
 import { COLORS, type IconName, keyImage, type KeyImage } from "./images";
 import { popup, sensorPanelXaml } from "./popup";
-import { alarm, errText, type Status } from "./service";
+import { alarm, errText, keyPhase, type Status } from "./service";
 
 /** Per-key settings, edited in the property inspector. */
 export type KeySettings = {
 	forceBypass?: boolean;
 	/** Doors and windows key: how long the panel stays up, in milliseconds. */
 	popupTimeoutMs?: number;
+	/** Doors and windows key: the panel also reads the open ones aloud (needs the local connection). */
+	readAloud?: boolean;
 };
 
 const CONFIRM_MS = 3000;
@@ -62,7 +64,8 @@ abstract class AlarmKey extends SingletonAction<KeySettings> {
 		if (this.busy.has(id)) return;
 
 		const status = alarm.current;
-		if (status.phase === "loggedOut" || status.phase === "twoFactor" || (status.phase === "error" && !status.partitionId)) {
+		const phase = keyPhase(status);
+		if (phase === "loggedOut" || phase === "twoFactor" || (phase === "error" && !status.partitionId)) {
 			await this.flash(key, { icon: "key", color: COLORS.pending, lines: ["Open", "settings"] });
 			await key.showAlert();
 			return;
@@ -149,7 +152,7 @@ abstract class SetStateKey extends AlarmKey {
 	protected abstract readonly label: string[];
 
 	protected idle(status: Status): KeyImage {
-		const needsSetup = status.phase === "loggedOut" || status.phase === "twoFactor";
+		const needsSetup = ["loggedOut", "twoFactor"].includes(keyPhase(status));
 		return {
 			icon: commandIcon(this.cmd),
 			color: needsSetup ? COLORS.neutral : commandColor(this.cmd),
@@ -203,7 +206,7 @@ export class ToggleKey extends AlarmKey {
 	}
 
 	protected idle(status: Status): KeyImage {
-		switch (status.phase) {
+		switch (keyPhase(status)) {
 			case "loggedOut":
 			case "twoFactor":
 				return { icon: "key", color: COLORS.neutral, lines: ["Alarm", "Not logged in"] };
@@ -260,7 +263,8 @@ export class SensorsKey extends SingletonAction<KeySettings> {
 
 	override async onKeyDown(ev: KeyDownEvent<KeySettings>): Promise<void> {
 		const key = ev.action;
-		if (!popup.supported) {
+		const { readAloud } = ev.payload.settings;
+		if (!popup.supported && !readAloud) {
 			await key.showAlert();
 			return;
 		}
@@ -272,10 +276,17 @@ export class SensorsKey extends SingletonAction<KeySettings> {
 		this.busy = true;
 		try {
 			const status = alarm.current;
-			if (status.phase === "loggedOut" || status.phase === "twoFactor") {
+			if (["loggedOut", "twoFactor"].includes(keyPhase(status))) {
 				await key.showAlert();
 				return;
 			}
+			if (readAloud) {
+				alarm.announceSensors().catch((e) => {
+					streamDeck.logger.warn(`read aloud failed: ${errText(e)}`);
+					key.showAlert().catch(() => undefined);
+				});
+			}
+			if (!popup.supported) return;
 			let sensors = status.sensors;
 			let stale = false;
 			try {
@@ -300,7 +311,7 @@ export class SensorsKey extends SingletonAction<KeySettings> {
 	}
 
 	private idle(status: Status): KeyImage {
-		if (status.phase === "loggedOut" || status.phase === "twoFactor") {
+		if (["loggedOut", "twoFactor"].includes(keyPhase(status))) {
 			return { icon: "sensors", color: COLORS.neutral, lines: ["Sensors", "Not logged in"] };
 		}
 		const sensors = status.sensors;

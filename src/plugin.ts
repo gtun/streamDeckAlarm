@@ -22,6 +22,8 @@ type PiMessage =
 	| { cmd: "sendCode"; method: number }
 	| { cmd: "verify"; method: number; code: string }
 	| { cmd: "selectPartition"; id: string }
+	| { cmd: "setLocal"; code: string }
+	| { cmd: "clearLocal" }
 	| { cmd: "refresh" }
 	| { cmd: "logout" };
 
@@ -42,6 +44,12 @@ streamDeck.ui.onSendToPlugin(async (ev) => {
 			break;
 		case "selectPartition":
 			await alarm.selectPartition(String(msg.id));
+			break;
+		case "setLocal":
+			await alarm.setLocalCode(String(msg.code ?? ""));
+			break;
+		case "clearLocal":
+			await alarm.clearLocal();
 			break;
 		case "refresh":
 			await alarm.refresh().catch(() => undefined);

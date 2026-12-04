@@ -2,6 +2,7 @@ import streamDeck from "@elgato/streamdeck";
 import os from "node:os";
 
 import { AlarmClient, AlarmError, ArmState, type ContactSensor, OtpType, type Partition, type PartitionCommand } from "./alarmdotcom";
+import { commandWithFallback, LocalClient, targetState } from "./local";
 
 /** Persisted in Stream Deck's plugin-wide (global) settings. Never sent to the property inspector. */
 export type GlobalSettings = {
@@ -9,6 +10,8 @@ export type GlobalSettings = {
 	password?: string;
 	mfaCookie?: string;
 	partitionId?: string;
+	/** Connection code for the optional local panel service (contains its access token). */
+	localCode?: string;
 };
 
 export type Phase = "loggedOut" | "connecting" | "twoFactor" | "ready" | "error";
@@ -27,7 +30,12 @@ export type Status = {
 	/** Door/window sensors; undefined until first fetched. */
 	sensors?: ContactSensor[];
 	sensorsUpdatedAt?: number;
+	/** Set when a local panel connection is configured. */
+	local?: { connected: boolean; message?: string };
 };
+
+/** The phase as the keys see it: a working local panel connection needs no Alarm.com login. */
+export const keyPhase = (s: Status): Phase => (s.local?.connected ? "ready" : s.phase);
 
 const LIVE_POLL_MS = 30_000; // while a Toggle key is visible
 const IDLE_POLL_MS = 4 * 60_000; // keep the session warm otherwise
@@ -39,6 +47,7 @@ const log = () => streamDeck.logger.createScope("alarm");
 class AlarmService {
 	private settings: GlobalSettings = {};
 	private client?: AlarmClient;
+	private local?: LocalClient;
 	private connecting?: Promise<void>;
 	private status: Status = { phase: "loggedOut", partitions: [], state: ArmState.Unknown, desiredState: ArmState.Unknown };
 	private readonly listeners = new Set<(s: Status) => void>();
@@ -56,7 +65,9 @@ class AlarmService {
 		if (this.settings.username && this.settings.password) {
 			this.connect().catch(() => undefined);
 		}
+		if (this.settings.localCode) this.useLocal(this.settings.localCode);
 		this.schedulePoll();
+		if (this.local) this.poll();
 	}
 
 	get current(): Status {
@@ -72,7 +83,7 @@ class AlarmService {
 	addLiveViewer(): void {
 		this.liveViewers++;
 		this.schedulePoll();
-		if (this.liveViewers === 1 && this.status.phase === "ready") this.poll();
+		if (this.liveViewers === 1 && keyPhase(this.status) === "ready") this.poll();
 	}
 
 	removeLiveViewer(): void {
@@ -84,7 +95,7 @@ class AlarmService {
 	addSensorViewer(): void {
 		this.sensorViewers++;
 		this.addLiveViewer();
-		if (this.sensorViewers === 1 && this.status.phase === "ready") this.refreshSensors().catch(() => undefined);
+		if (this.sensorViewers === 1 && keyPhase(this.status) === "ready") this.refreshSensors().catch(() => undefined);
 	}
 
 	removeSensorViewer(): void {
@@ -93,6 +104,7 @@ class AlarmService {
 	}
 
 	async refreshSensors(): Promise<ContactSensor[]> {
+		if (await this.refreshLocal()) return this.status.sensors ?? [];
 		const sensors = await this.withSession((c) => c.getContactSensors());
 		this.update({ sensors, sensorsUpdatedAt: Date.now() });
 		return sensors;
@@ -113,6 +125,59 @@ class AlarmService {
 	private async save(patch: Partial<GlobalSettings>): Promise<void> {
 		this.settings = { ...this.settings, ...patch };
 		await streamDeck.settings.setGlobalSettings(this.settings);
+	}
+
+	// ------------------------------------------------------------ local panel connection
+
+	private useLocal(code: string): void {
+		try {
+			this.local = new LocalClient(code);
+			this.update({ local: { connected: false } });
+		} catch (e) {
+			this.local = undefined;
+			this.update({ local: { connected: false, message: errText(e) } });
+		}
+	}
+
+	async setLocalCode(code: string): Promise<void> {
+		this.useLocal(code);
+		if (!this.local) return;
+		await this.save({ localCode: code.trim() });
+		await this.refreshLocal();
+	}
+
+	async clearLocal(): Promise<void> {
+		this.local = undefined;
+		await this.save({ localCode: undefined });
+		this.update({ local: undefined });
+	}
+
+	private get partitionName(): string | undefined {
+		return this.status.partitions.find((p) => p.id === this.status.partitionId)?.name;
+	}
+
+	/** Updates state and sensors from the panel. False if there's no working local connection. */
+	private async refreshLocal(): Promise<boolean> {
+		const local = this.local;
+		if (!local) return false;
+		try {
+			const { state, desiredState, sensors } = await local.snapshot(this.partitionName);
+			if (this.local !== local) return false;
+			const now = Date.now();
+			this.update({ state, desiredState, sensors, updatedAt: now, sensorsUpdatedAt: now, local: { connected: true } });
+			return true;
+		} catch (e) {
+			if (this.local === local) {
+				if (this.status.local?.connected) log().warn(`local connection lost: ${errText(e)}`);
+				this.update({ local: { connected: false, message: errText(e) } });
+			}
+			return false;
+		}
+	}
+
+	async announceSensors(): Promise<void> {
+		if (!this.local) throw new AlarmError("Reading aloud needs the local panel connection");
+		await this.local.announce();
 	}
 
 	// ------------------------------------------------------------ auth flow (driven by the property inspector)
@@ -237,7 +302,7 @@ class AlarmService {
 			partitions: partitions.map((p) => ({ id: p.id, name: p.name })),
 			partitionId: chosen.id,
 		});
-		this.applyPartition(chosen);
+		if (!this.status.local?.connected) this.applyPartition(chosen);
 		log().info(`logged in; ${partitions.length} partition(s)`);
 	}
 
@@ -265,6 +330,10 @@ class AlarmService {
 	}
 
 	async refresh(): Promise<void> {
+		if (!(await this.refreshLocal())) await this.refreshCloud();
+	}
+
+	private async refreshCloud(): Promise<void> {
 		const id = this.status.partitionId;
 		if (!id) {
 			await this.withSession(async () => undefined);
@@ -275,13 +344,15 @@ class AlarmService {
 	}
 
 	async command(cmd: PartitionCommand, opts: { forceBypass?: boolean } = {}): Promise<void> {
-		await this.withSession(async (c) => {
-			const id = this.status.partitionId;
-			if (!id) throw new AlarmError("No partition selected", "unexpected");
-			await c.command(id, cmd, opts);
-		});
-		const target = cmd === "disarm" ? ArmState.Disarmed : cmd === "armStay" ? ArmState.ArmedStay : ArmState.ArmedAway;
-		this.update({ desiredState: target });
+		const cloud = () =>
+			this.withSession(async (c) => {
+				const id = this.status.partitionId;
+				if (!id) throw new AlarmError("No partition selected", "unexpected");
+				await c.command(id, cmd, opts);
+			});
+		if (this.local) await commandWithFallback(this.local, this.partitionName, cmd, opts, cloud);
+		else await cloud();
+		this.update({ desiredState: targetState(cmd) });
 		this.fastPolls = FAST_POLL_MAX;
 		this.schedulePoll(FAST_POLL_MS);
 	}
@@ -298,8 +369,11 @@ class AlarmService {
 		try {
 			// Only poll when we have a usable session or can transparently re-establish one.
 			const canPoll = this.status.phase === "ready" || (this.status.phase === "error" && !!this.client);
-			if (canPoll) {
-				await this.refresh();
+			if (await this.refreshLocal()) {
+				// Keep retrying the Alarm.com login in the background so it's there as a fallback.
+				if (this.status.phase === "error" && this.client) this.connect().catch(() => undefined);
+			} else if (canPoll) {
+				await this.refreshCloud();
 				if (this.sensorViewers > 0 && this.fastPolls === 0) await this.refreshSensors();
 				if (this.status.phase !== "ready") this.update({ phase: "ready", message: undefined });
 			}

@@ -1,6 +1,6 @@
 {
   "name": "streamdeck-alarmdotcom",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Stream Deck plugin for Alarm.com: Disarm / Arm Stay / Arm Away / Toggle",
   "scripts": {
     "build": "rollup -c",
@@ -11,7 +11,7 @@
     "pack": "npm run build && streamdeck pack com.gtun.alarmdotcom.sdPlugin --output dist --force",
     "install-windows": "npm run build && node scripts/install-windows.mjs",
     "icons": "node scripts/make-icons.mjs",
-    "test": "node test/client.test.mjs && node test/images.test.mjs"
+    "test": "node test/client.test.mjs && node test/local.test.mjs && node test/images.test.mjs"
   },
   "license": "MIT",
   "dependencies": {

@@ -44,6 +44,26 @@ Limitations:
 
 The key's count refreshes every 30 seconds while it's on screen.
 
+### Local panel connection (optional, Qolsys panels)
+
+With a Qolsys panel, the keys can talk to it over your home network. They then work without internet, and Alarm.com is the fallback. It also adds **Read open sensors aloud** to the Doors and windows key: the panel says which ones are open when you press it.
+
+It needs an always-on Linux machine with Docker on the panel's network, and the panel's installer or dealer code. It's been tested on one IQ Panel 4.
+
+1. Copy `local-service/` to that machine, copy `.env.example` to `.env`, fill it in, and run `mkdir data && chmod 600 .env && docker compose up -d --build`. The container runs as user 1000, which must own `data`.
+2. On the panel, go to **Settings > Advanced Settings > Wifi devices > IQ Remote** and press **Pair**.
+3. Back up `data/`. The panel issues one certificate per remote, and losing it may mean you can't pair again.
+4. Run `docker compose exec local-alarm python server.py code` and paste the result into **Local panel connection** in any key's settings. Treat that code like a password: it can disarm your alarm.
+
+Good to know:
+
+- Give the panel a fixed IP address in your router.
+- If the panel's **Auto Bypass** is on, arming locally skips open sensors even when **Bypass open sensors** is off.
+- Sensors aren't labelled *bypassed* while the local connection is in use.
+- If pairing finds nothing, your Wi-Fi may not pass multicast or broadcast traffic from wired devices to the panel.
+
+It's built on the unofficial [QolsysController](https://github.com/EHylands/QolsysController).
+
 ## Install
 
 Requires Stream Deck 7.1 or later on Windows 10+ or macOS 12+. The Doors and windows panel works on Windows only.
@@ -88,7 +108,7 @@ One login covers every key. **Log out** in any key's settings forgets the passwo
 - The username, password and trusted-device token are saved in Stream Deck's **plugin global settings** on this computer. The plugin needs the password so it can log in again on its own after Alarm.com ends an idle session.
 - On Windows, Stream Deck keeps those settings in the registry (`HKCU\Software\Elgato Systems GmbH\StreamDeck`) as an encrypted-looking binary value, and keeps a per-plugin key (`com.gtun.alarmdotcom/com.gtun.alarmdotcom`) in Windows Credential Manager. Elgato doesn't document this, but it means other Windows accounts, a removed drive or a registry export can't read the password. Software running as you on this PC still can, which is true of any app that logs in without asking you.
 - The password is never sent back to the settings panel or written to the plugin logs. Don't raise the log level to `trace` in `src/plugin.ts`, because trace logging records every message, including the login one.
-- The plugin only talks to `https://www.alarm.com`.
+- The plugin only talks to `https://www.alarm.com` and, if you set it up, your own local panel service. That connection code is saved with the other settings.
 - After a wrong password or a locked account, the plugin stops logging in automatically until you enter credentials again, so it can't trigger a lockout.
 
 ## Test your login from a terminal (optional)
@@ -137,6 +157,8 @@ Because the API is private, Alarm.com can change it without notice. If keys star
 | `src/service.ts` | Shared session, credential storage, polling, re-login |
 | `src/actions.ts` | The four keys, double-tap confirmation and rendering |
 | `src/images.ts` | SVG key images |
+| `src/local.ts` | Local panel client and the fallback to Alarm.com |
+| `local-service/` | Optional service that connects to a Qolsys panel |
 | `src/popup.ts` | Door/window panel layout (XAML) and the popup helper process |
 | `com.gtun.alarmdotcom.sdPlugin/popup/popup.ps1` | Windows popup helper (WPF) |
 | `com.gtun.alarmdotcom.sdPlugin/ui/settings.html` | Settings panel (login, 2FA, partition, bypass option) |

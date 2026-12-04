@@ -1,0 +1,18 @@
+services:
+  local-alarm:
+    build: .
+    container_name: local-alarm
+    restart: unless-stopped
+    init: true
+    network_mode: host # pairing uses mDNS
+    user: "1000:1000"
+    env_file: .env
+    volumes:
+      - ./data:/data
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
