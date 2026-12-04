@@ -8,6 +8,7 @@ import asyncio
 import base64
 import datetime
 import hmac
+import http.client
 import json
 import logging
 import os
@@ -37,6 +38,7 @@ CONTACT_TYPES = {ZoneSensorType.DOOR_WINDOW, ZoneSensorType.DOOR_WINDOW_M, ZoneS
 ARM_MODES = {"stay": PartitionArmingType.ARM_STAY, "away": PartitionArmingType.ARM_AWAY}
 PAIRING_WINDOW_S = 3600
 RETRY_S = 10
+MAX_SPEECH = 500
 
 # Workaround for QolsysController issue 124: connecting while an alarm is active reads these
 # before __init__ sets them, which kills the controller just when disarming matters most.
@@ -130,12 +132,16 @@ def announcement(sensors: list[dict]) -> str:
 
 PANEL = web.AppKey("panel", Panel)
 TOKEN = web.AppKey("token", str)
+SPEAK_TOKEN = web.AppKey("speak_token", str)
 
 
 @web.middleware
 async def guard(request: web.Request, handler):
-    given = request.headers.get("Authorization", "")
-    if not hmac.compare_digest(given.encode(), f"Bearer {request.app[TOKEN]}".encode()):
+    given = request.headers.get("Authorization", "").encode()
+    tokens = [request.app[TOKEN]]
+    if request.path == "/v1/speak" and request.app[SPEAK_TOKEN]:
+        tokens.append(request.app[SPEAK_TOKEN])
+    if not any(hmac.compare_digest(given, f"Bearer {t}".encode()) for t in tokens):
         return web.json_response({"error": "unauthorized"}, status=401)
     if not request.app[PANEL].connected:
         return web.json_response({"error": "panel_not_connected"}, status=503)
@@ -207,16 +213,29 @@ async def post_announce(request: web.Request) -> web.Response:
     return web.json_response({"ok": True, "text": text})
 
 
-def create_app(panel: Panel, token: str) -> web.Application:
+async def post_speak(request: web.Request) -> web.Response:
+    try:
+        text = (await request.json())["text"].strip()
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise web.HTTPBadRequest(text="expected JSON with text") from None
+    if not 0 < len(text) <= MAX_SPEECH:
+        raise web.HTTPBadRequest(text=f"text must be 1 to {MAX_SPEECH} characters")
+    await request.app[PANEL].controller.commands.panel.speak(text)
+    return web.json_response({"ok": True})
+
+
+def create_app(panel: Panel, token: str, speak_token: str = "") -> web.Application:
     app = web.Application(middlewares=[guard], client_max_size=4096)
     app[PANEL] = panel
     app[TOKEN] = token
+    app[SPEAK_TOKEN] = speak_token
     app.add_routes(
         [
             web.get("/v1/state", get_state),
             web.post("/v1/arm", post_arm),
             web.post("/v1/disarm", post_disarm),
             web.post("/v1/announce", post_announce),
+            web.post("/v1/speak", post_speak),
         ]
     )
     return app
@@ -264,9 +283,26 @@ def connection_code(data_dir: Path) -> str:
     return base64.urlsafe_b64encode(json.dumps(code).encode()).decode().rstrip("=")
 
 
+def say(data_dir: Path, text: str) -> None:
+    """Command-line shortcut for /v1/speak."""
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = False  # only this service's own certificate is trusted
+    ctx.load_verify_locations(data_dir / "tls.pem")
+    port = int(os.environ.get("PORT", "8790"))
+    conn = http.client.HTTPSConnection(os.environ["SERVICE_IP"], port, context=ctx, timeout=40)
+    headers = {"Authorization": f"Bearer {os.environ['API_TOKEN']}", "Content-Type": "application/json"}
+    conn.request("POST", "/v1/speak", json.dumps({"text": text}), headers)
+    response = conn.getresponse()
+    if response.status != 200:
+        raise SystemExit(f"failed ({response.status}): {response.read().decode()}")
+
+
 def main() -> None:
     if sys.argv[1:] == ["code"]:
         print(connection_code(Path(os.environ.get("DATA_DIR", "/data"))))
+        return
+    if sys.argv[1:2] == ["say"]:
+        say(Path(os.environ.get("DATA_DIR", "/data")), " ".join(sys.argv[2:]))
         return
     os.umask(0o077)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -276,10 +312,13 @@ def main() -> None:
     token = os.environ["API_TOKEN"]
     if len(token) < 32:
         raise SystemExit("API_TOKEN must be at least 32 characters")
+    speak_token = os.environ.get("SPEAK_TOKEN", "")
+    if speak_token and len(speak_token) < 32:
+        raise SystemExit("SPEAK_TOKEN must be at least 32 characters")
     data_dir = Path(os.environ.get("DATA_DIR", "/data"))
     service_ip = os.environ["SERVICE_IP"]
     panel = Panel(data_dir, service_ip, os.environ.get("PANEL_IP", ""))
-    app = create_app(panel, token)
+    app = create_app(panel, token, speak_token)
 
     async def keep_panel_running(_app: web.Application):
         task = asyncio.create_task(panel.run())

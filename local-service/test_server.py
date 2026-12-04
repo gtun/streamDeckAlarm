@@ -23,6 +23,7 @@ from qolsys_controller.zone import QolsysZone
 import server
 
 TOKEN = "t" * 32
+SPEAK = "s" * 32
 
 
 def zone(controller, zone_id, name, status, kind="Door_Window"):
@@ -72,7 +73,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             p.start()
             self.addCleanup(p.stop)
 
-        self.client = TestClient(TestServer(server.create_app(panel, TOKEN)))
+        self.client = TestClient(TestServer(server.create_app(panel, TOKEN, SPEAK)))
         await self.client.start_server()
         self.addAsyncCleanup(self.client.close)
 
@@ -117,6 +118,22 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
     async def test_announce_reads_only_open_contacts(self):
         self.assertEqual(await self.post("/v1/announce"), 200)
         self.assertEqual(self.sent[0]["tts_text"], "Front Door is open.")
+
+    async def test_speak_token_only_speaks(self):
+        self.assertEqual(await self.post("/v1/speak", {"text": "Dinner's ready"}, SPEAK), 200)
+        self.assertEqual(self.sent[0]["tts_text"], "Dinner's ready")
+        self.assertEqual(await self.post("/v1/speak", {"text": "hi"}), 200)
+        self.sent.clear()
+        for path in ("/v1/disarm", "/v1/arm", "/v1/announce"):
+            self.assertEqual(await self.post(path, {"partition": "0", "mode": "stay"}, SPEAK), 401)
+        for body in ({}, {"text": " "}, {"text": 5}, {"text": "x" * 501}, ["text"]):
+            self.assertEqual(await self.post("/v1/speak", body, SPEAK), 400)
+        self.assertEqual(self.sent, [])
+
+    async def test_unset_speak_token_grants_nothing(self):
+        self.client.app[server.SPEAK_TOKEN] = ""
+        for token in ("", SPEAK):
+            self.assertEqual(await self.post("/v1/speak", {"text": "hi"}, token), 401)
 
     async def test_connecting_during_an_alarm(self):
         # QolsysController issue 124

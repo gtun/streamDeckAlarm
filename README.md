@@ -62,6 +62,14 @@ Good to know:
 - Sensors aren't labelled *bypassed* while the local connection is in use.
 - If pairing finds nothing, your Wi-Fi may not pass multicast or broadcast traffic from wired devices to the panel.
 
+To make the panel say anything you like, run this in the service's folder:
+
+```bash
+docker compose exec local-alarm python server.py say "Dinner is ready"
+```
+
+Other apps can send `{"text": "…"}` to `POST /v1/speak` on port 8790 over HTTPS with the header `Authorization: Bearer <SPEAK_TOKEN>`. Set `SPEAK_TOKEN` in `.env` first; it can only speak, not arm or disarm.
+
 It's built on the unofficial [QolsysController](https://github.com/EHylands/QolsysController).
 
 ## Install
