@@ -26,7 +26,8 @@ export type IconName =
 	| "shieldAway"
 	| "door"
 	| "doorOpen"
-	| "sensors";
+	| "sensors"
+	| "toggleSensors";
 
 const SHIELD = "M72 24 L106 37 V62 C106 83 92 97 72 106 C52 97 38 83 38 62 V37 Z";
 const shield = (c: string, glyph: string) =>
@@ -49,6 +50,9 @@ const ICONS: Record<IconName, (c: string) => string> = {
 	sensors: (c) =>
 		`<rect x="34" y="34" width="40" height="64" rx="3" fill="none" stroke="${c}" stroke-width="6"/><circle cx="64" cy="68" r="4" fill="${c}"/>` +
 		`<rect x="82" y="44" width="30" height="34" rx="3" fill="none" stroke="${c}" stroke-width="6"/><path d="M97 44 V78 M82 61 H112" stroke="${c}" stroke-width="5"/>`,
+	toggleSensors: (c) =>
+		`<path transform="translate(-6 10) scale(0.8)" d="${SHIELD}" fill="none" stroke="${c}" stroke-width="8" stroke-linejoin="round"/>` +
+		`<rect x="80" y="40" width="30" height="50" rx="2" fill="none" stroke="${c}" stroke-width="6"/><circle cx="102" cy="66" r="3.5" fill="${c}"/>`,
 	unlocked: (c) =>
 		`<path d="M58 54 V38 a14 14 0 0 1 28 0 v4" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round"/>` +
 		`<rect x="46" y="52" width="52" height="38" rx="7" fill="${c}"/>`,
@@ -92,9 +96,20 @@ export type KeyImage = {
 	ring?: string;
 	/** Large text (e.g. a count) drawn instead of the icon. */
 	big?: string;
+	/** Small circle in the top-right corner: a short text (e.g. a count), or a check mark when there's no text. */
+	badge?: { color: string; text?: string };
 };
 
-export function keySvg({ icon, color, fill, lines, ring, big }: KeyImage): string {
+function badgeSvg({ color, text }: { color: string; text?: string }, bg: string): string {
+	const r = text && text.length > 2 ? 25 : 21;
+	const cx = 140 - r - 6;
+	const inner = text
+		? `<text x="${cx}" y="${30 + 8.5}" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-weight="700" font-size="${text.length > 1 ? 22 : 25}" fill="#ffffff">${esc(text)}</text>`
+		: `<path d="M${cx - 9} 30 L${cx - 2} 37 L${cx + 10} 23" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+	return `<circle cx="${cx}" cy="30" r="${r}" fill="${color}" stroke="${bg}" stroke-width="5"/>` + inner;
+}
+
+export function keySvg({ icon, color, fill, lines, ring, big, badge }: KeyImage): string {
 	const bg = fill ?? COLORS.bg;
 	const iconColor = fill ? "#ffffff" : color;
 	const text = lines.slice(0, 2);
@@ -114,6 +129,7 @@ export function keySvg({ icon, color, fill, lines, ring, big }: KeyImage): strin
 			? `<text x="72" y="88" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-weight="700" font-size="64" fill="${fill ? "#ffffff" : color}">${esc(big)}</text>`
 			: `<g transform="translate(0 -8)">${ICONS[icon](iconColor)}</g>`) +
 		label +
+		(badge ? badgeSvg(badge, bg) : "") +
 		ringSvg +
 		`</svg>`
 	);

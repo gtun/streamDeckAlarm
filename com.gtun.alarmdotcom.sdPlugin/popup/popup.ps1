@@ -1,7 +1,8 @@
 # Popup host for the Alarm.com Stream Deck plugin (Windows only).
 #
 # Long-running mode (used by the plugin): reads one JSON message per line from stdin:
-#   {"cmd":"show","xaml":"<Window ...>","timeoutMs":10000}   show (replacing any open popup)
+#   {"cmd":"show","xaml":"<Window ...>","timeoutMs":10000,"position":"bottom-right","margin":24}
+#                                                              show (replacing any open popup)
 #   {"cmd":"close"}                                            close the popup
 # and writes "shown" / "closed" lines to stdout. Exits when stdin closes.
 #
@@ -58,11 +59,27 @@ function Show-Popup($msg) {
 	$w.ShowInTaskbar = $false
 	$w.ShowActivated = $true
 
+	# Where on the primary screen's work area: "<top|middle|bottom>-<left|center|right>" or "center".
+	$parts = ([string]$msg.position).ToLowerInvariant() -split '-'
+	if ($parts.Count -eq 1 -and $parts[0] -eq 'center') { $parts = @('middle', 'center') }
+	if ($parts.Count -ne 2) { $parts = @('top', 'right') }
+	$script:placeV = $parts[0]
+	$script:placeH = $parts[1]
+	$script:placeMargin = if ($null -ne $msg.margin) { [double]$msg.margin } else { 24 }
+
 	$w.Add_Loaded({
-		# Top-right corner of the primary screen's work area.
 		$wa = [Windows.SystemParameters]::WorkArea
-		$this.Left = $wa.Right - $this.ActualWidth - 24
-		$this.Top = $wa.Top + 24
+		$m = $script:placeMargin
+		$this.Left = switch ($script:placeH) {
+			'left' { $wa.Left + $m }
+			'center' { $wa.Left + ($wa.Width - $this.ActualWidth) / 2 }
+			default { $wa.Right - $this.ActualWidth - $m }
+		}
+		$this.Top = switch ($script:placeV) {
+			'middle' { $wa.Top + ($wa.Height - $this.ActualHeight) / 2 }
+			'bottom' { $wa.Bottom - $this.ActualHeight - $m }
+			default { $wa.Top + $m }
+		}
 		$this.Activate() | Out-Null
 		$this.Focus() | Out-Null
 	})

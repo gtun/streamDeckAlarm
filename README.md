@@ -20,14 +20,15 @@ Stream Deck keys for your Alarm.com security system:
 | **Arm Away** | Arms in Away mode. |
 | **Toggle (Disarm / Stay)** | Shows the live state: green shield with a dash = Disarmed, orange shield with a person = Armed Stay, red shield with a check = Armed Away, amber hourglass = arming/disarming. Switches Disarmed → Armed Stay, or any armed mode → Disarmed. |
 | **Doors and windows** | Shows *All closed* (green), the number open (amber) or *All open* (red). Press it to show the full list on your monitor. |
+| **Toggle + Doors and windows** | The two keys above in one. Shows the alarm state like the Toggle, with a corner badge: a green check when everything's closed, or the number open (amber). Press once to show the door/window list; double-press (second press within half a second) to switch Disarmed → Armed Stay, or any armed mode → Disarmed (the list closes when it does). |
 
 **Every alarm key needs two taps.** The first tap shows *Tap again*, and the second tap within 3 seconds sends the command. Stream Deck shows ✔ when Alarm.com accepts it, or ⚠ with a short reason if it fails.
 
-The arm keys and the toggle each have a **Bypass open sensors** checkbox in their settings. Leave it off and Alarm.com refuses to arm while a door or window is open. Turn it on and it arms anyway, ignoring that sensor until you disarm.
+The arm keys and both toggle keys each have a **Bypass open sensors** checkbox in their settings. Leave it off and Alarm.com refuses to arm while a door or window is open. Turn it on and it arms anyway, ignoring that sensor until you disarm.
 
 ### Doors and windows panel
 
-Pressing the **Doors and windows** key fetches fresh sensor states and shows a small always-on-top panel in the top-right corner of your main screen:
+Pressing the **Doors and windows** key (or a single press on **Toggle + Doors and windows**) fetches fresh sensor states and shows a small always-on-top panel on your main screen (top-right by default; each key can pick a different corner, edge or the center, and how far from the edge):
 
 - **All closed:** a single "Everything's closed" message.
 - **All open:** a single "Everything's open" message.
@@ -46,7 +47,7 @@ The key's count refreshes every 30 seconds while it's on screen.
 
 ### Local panel connection (optional, Qolsys panels)
 
-With a Qolsys panel, the keys can talk to it over your home network. They then work without internet, and Alarm.com is the fallback. It also adds **Read open sensors aloud** to the Doors and windows key: the panel says which ones are open when you press it.
+With a Qolsys panel, the keys can talk to it over your home network. They then work without internet, and Alarm.com is the fallback. It also adds **Read open sensors aloud** to the Doors and windows keys: the panel says which ones are open when you press it.
 
 It needs an always-on Linux machine with Docker on the panel's network, and the panel's installer or dealer code. It's been tested on one IQ Panel 4.
 
@@ -143,7 +144,7 @@ Alarm.com has no public API. The plugin uses the same private web API as the www
 2. It checks `web/api/identities` and the `twoFactorAuthentications` endpoint. If the device isn't trusted, it requests the code, verifies it and trusts the device, which yields the `twoFactorAuthenticationId` cookie that is then saved.
 3. It finds partitions through `systems/availableSystemItems` and `systems/systems/{id}`, reads state from `devices/partitions/{id}` and door/window sensors from `devices/sensors?ids[]=…` (`deviceType` 1 or 52, `state` 1 = closed, 2 = open), and posts `disarm`, `armStay` or `armAway` to `devices/partitions/{id}/{command}`.
 
-Polling happens every 30 s while a Toggle key is on screen, every 3 s for about a minute after a command, and otherwise every 4 minutes to keep the session alive. When a session expires, the plugin logs in again transparently.
+Polling happens every 30 s while a Toggle or Doors and windows key is on screen, every 3 s for about a minute after a command, and otherwise every 4 minutes to keep the session alive. When a session expires, the plugin logs in again transparently.
 
 Because the API is private, Alarm.com can change it without notice. If keys start showing *Failed*, check the plugin log at `%APPDATA%\Elgato\StreamDeck\Plugins\com.gtun.alarmdotcom.sdPlugin\logs\`.
 

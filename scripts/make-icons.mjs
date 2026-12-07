@@ -60,6 +60,7 @@ const actions = {
 	armaway: { icon: "shieldAway", color: COLORS.away, lines: ["Arm Away"], colorIcon: true },
 	toggle: { icon: "toggle", color: COLORS.stay, lines: ["Alarm", "Toggle"] },
 	sensors: { icon: "sensors", color: COLORS.neutral, lines: ["Doors and", "windows"] },
+	togglesensors: { icon: "toggleSensors", color: COLORS.stay, lines: ["Alarm +", "sensors"] },
 };
 for (const [name, img] of Object.entries(actions)) {
 	const list = glyph(img.icon, img.colorIcon ? img.color : undefined);

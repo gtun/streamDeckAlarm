@@ -1,6 +1,6 @@
 import streamDeck from "@elgato/streamdeck";
 
-import { ArmAwayKey, ArmStayKey, DisarmKey, SensorsKey, ToggleKey } from "./actions";
+import { ArmAwayKey, ArmStayKey, DisarmKey, SensorsKey, ToggleKey, ToggleSensorsKey } from "./actions";
 import { popup } from "./popup";
 import { alarm } from "./service";
 
@@ -13,6 +13,7 @@ streamDeck.actions.registerAction(new ArmStayKey());
 streamDeck.actions.registerAction(new ArmAwayKey());
 streamDeck.actions.registerAction(new ToggleKey());
 streamDeck.actions.registerAction(new SensorsKey());
+streamDeck.actions.registerAction(new ToggleSensorsKey());
 
 popup.log = (msg) => streamDeck.logger.warn(`popup: ${msg}`);
 

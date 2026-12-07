@@ -42,6 +42,9 @@ const cases = [
 	...ICON_NAMES().map((icon) => ({ icon, color: COLORS.stay, lines: ["One", "Two & <three>"] })),
 	...ICON_NAMES().map((icon) => ({ icon, color: COLORS.away, fill: COLORS.away, lines: ["Filled"], ring: COLORS.away })),
 	{ icon: "door", color: COLORS.pending, big: "12", lines: ["open"] },
+	{ icon: "shieldStay", color: COLORS.stay, lines: ["Armed Stay", "3 open"], badge: { color: COLORS.pending, text: "3" } },
+	{ icon: "shieldDisarmed", color: COLORS.disarm, lines: ["Disarmed", "All closed"], badge: { color: COLORS.disarm } },
+	{ icon: "shieldAway", color: COLORS.away, lines: ["Armed Away", "99+ open"], badge: { color: COLORS.pending, text: "99+" } },
 ];
 for (const img of cases) {
 	try {

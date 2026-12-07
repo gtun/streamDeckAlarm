@@ -120,6 +120,26 @@ export function sensorPanelXaml(sensors: ContactSensor[], updatedAt: Date, opts:
 
 // ---------------------------------------------------------------- host process
 
+/** Where the panel appears on the main screen's work area (the area not covered by the taskbar). */
+export const POPUP_POSITIONS = [
+	"top-left",
+	"top-center",
+	"top-right",
+	"middle-left",
+	"center",
+	"middle-right",
+	"bottom-left",
+	"bottom-center",
+	"bottom-right",
+] as const;
+export type PopupPosition = (typeof POPUP_POSITIONS)[number];
+
+export type PopupPlacement = {
+	position: PopupPosition;
+	/** Gap between the panel and the screen edges it sits against, in device-independent pixels. */
+	margin: number;
+};
+
 /** Keeps the PowerShell popup helper running and talks to it over stdin/stdout. */
 class PopupHost {
 	private proc?: ChildProcessWithoutNullStreams;
@@ -164,9 +184,9 @@ class PopupHost {
 		if (this.supported) this.ensure();
 	}
 
-	show(xaml: string, timeoutMs: number): void {
+	show(xaml: string, timeoutMs: number, place: PopupPlacement): void {
 		this.open = true;
-		this.ensure().stdin.write(JSON.stringify({ cmd: "show", xaml, timeoutMs }) + "\n");
+		this.ensure().stdin.write(JSON.stringify({ cmd: "show", xaml, timeoutMs, ...place }) + "\n");
 	}
 
 	close(): void {
